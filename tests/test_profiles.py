@@ -5,6 +5,8 @@ import os
 import tempfile
 import unittest
 
+from helpers import assert_fires, assert_quiet, lint, minimal, node
+
 from n8n_workflow_lint.profiles import Profile, default_profile, load_profile
 
 EXAMPLES = os.path.join(
@@ -63,6 +65,18 @@ class ProfileTests(unittest.TestCase):
         profile = Profile.from_dict({"name": "x", "custom": 7})
         self.assertEqual(profile.extra["custom"], 7)
         self.assertEqual(profile.to_dict()["custom"], 7)
+
+    def test_min_code_bytes_comes_from_the_profile(self):
+        document = minimal()
+        document["nodes"][1] = node(
+            "Compute", "n8n-nodes-base.code", type_version=2, jsCode="return 1;"
+        )
+        # The default floor is 40 bytes, so this short snippet is flagged.
+        assert_fires(lint(document), "WF403")
+        # Lower the floor and the same workflow is fine.
+        relaxed = default_profile()
+        relaxed.min_code_bytes = 5
+        assert_quiet(lint(document, relaxed), "WF403")
 
 
 class LoadProfileTests(unittest.TestCase):

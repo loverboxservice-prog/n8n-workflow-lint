@@ -11,12 +11,24 @@ reads like a specification instead of opening a blob.
 from __future__ import annotations
 
 import copy
+import os
+import sys
 from typing import Any, Iterable
+
+# The package lives in ``src/`` so that a wheel can be built from it. That
+# layout means a fresh clone cannot import it until something puts ``src`` on
+# the path -- so this module does that, once, before it imports the package.
+# Installing the project (``pip install -e .``) works too; this just means
+# nobody has to.
+_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
 
 from n8n_workflow_lint import run_workflow
 from n8n_workflow_lint.loader import Workflow
 from n8n_workflow_lint.model import Finding
 from n8n_workflow_lint.profiles import Profile, default_profile
+
 
 def node(
     name: str,

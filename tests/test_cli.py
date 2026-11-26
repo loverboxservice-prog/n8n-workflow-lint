@@ -8,57 +8,25 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from helpers import link, minimal, node, workflow
+
 from n8n_workflow_lint.cli import main
 
 HAS_NODE = shutil.which("node") is not None
 
-CLEAN = {
-    "name": "Clean",
-    "nodes": [
-        {
-            "id": "1",
-            "name": "Start",
-            "type": "n8n-nodes-base.webhook",
-            "typeVersion": 1,
-            "position": [0, 0],
-            "parameters": {"path": "hook"},
-        },
-        {
-            "id": "2",
-            "name": "Build",
-            "type": "n8n-nodes-base.set",
-            "typeVersion": 2,
-            "position": [0, 0],
-            "parameters": {"assignments": {}},
-        },
-    ],
-    "connections": {"Start": {"main": [[{"node": "Build", "type": "main", "index": 0}]]}},
-    "settings": {},
-}
+#: A workflow that passes every rule.
+CLEAN = minimal()
 
-BROKEN = {
-    "name": "Broken",
-    "nodes": [
-        {
-            "id": "1",
-            "name": "Start",
-            "type": "n8n-nodes-base.webhook",
-            "typeVersion": 1,
-            "position": [0, 0],
-            "parameters": {"path": "hook"},
-        },
-        {
-            "id": "2",
-            "name": "Ghost",
-            "type": "n8n-nodes-base.set",
-            "typeVersion": 2,
-            "position": [0, 0],
-            "parameters": {"note": "{{ $('Missing Node').json.x }}"},
-        },
+#: A workflow with a dangling connection and a reference to a node that does
+#: not exist.
+BROKEN = workflow(
+    nodes=[
+        node("Start", "n8n-nodes-base.webhook", type_version=1, path="hook"),
+        node("Ghost", "n8n-nodes-base.set", type_version=2, note="{{ $('Missing Node').json.x }}"),
     ],
-    "connections": {"Start": {"main": [[{"node": "Nowhere", "type": "main", "index": 0}]]}},
-    "settings": {},
-}
+    connections={"Start": {"main": [[link("Nowhere")]]}},
+    name="Broken",
+)
 
 
 def run_cli(argv):
