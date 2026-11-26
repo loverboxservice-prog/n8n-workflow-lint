@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from helpers import node, workflow
+
 from n8n_workflow_lint.behavior import code_nodes, extract_code_node, run_code_node
 
 HAS_NODE = shutil.which("node") is not None
@@ -68,34 +70,14 @@ class CodeNodeExtractionTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.path = Path(self.tmp.name) / "demo.json"
-        self.path.write_text(
-            json.dumps(
-                {
-                    "name": "demo",
-                    "nodes": [
-                        {
-                            "id": "1",
-                            "name": "Double",
-                            "type": "n8n-nodes-base.code",
-                            "typeVersion": 2,
-                            "position": [0, 0],
-                            "parameters": {"jsCode": DOUBLER},
-                        },
-                        {
-                            "id": "2",
-                            "name": "Plain",
-                            "type": "n8n-nodes-base.set",
-                            "typeVersion": 2,
-                            "position": [0, 0],
-                            "parameters": {},
-                        },
-                    ],
-                    "connections": {},
-                    "settings": {},
-                }
-            ),
-            encoding="utf-8",
+        document = workflow(
+            nodes=[
+                node("Double", "n8n-nodes-base.code", type_version=2, jsCode=DOUBLER),
+                node("Plain", "n8n-nodes-base.set", type_version=2),
+            ],
+            name="demo",
         )
+        self.path.write_text(json.dumps(document), encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
