@@ -1,0 +1,559 @@
+{
+  "name": "Order Intake Pipeline (broken demo)",
+  "nodes": [
+    {
+      "id": "d1000000-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-640, 0],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order-created",
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000002",
+      "name": "Webhook Copy",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-640, 180],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order-created",
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000003",
+      "name": "Normalise Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [-400, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-order-id",
+              "name": "orderId",
+              "value": "={{ $json.orderId",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000004",
+      "name": "Truncated Mapper",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-160, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const x = 1;"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000005",
+      "name": "Missing Helper",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [80, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const helper = __UTIL__;\nreturn { json: { helper } };\n"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000006",
+      "name": "Post Order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [320, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.example.com/orders",
+        "sendBody": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000007",
+      "name": "Read Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [560, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-response-id",
+              "name": "orderId",
+              "value": "={{ $json.orderId }}",
+              "type": "string"
+            },
+            {
+              "id": "field-broken-math",
+              "name": "total",
+              "value": "={{ 1 +++ }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000008",
+      "name": "Route By Status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [800, 0],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "version": 2 },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "paid",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputKey": "paid"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "version": 2 },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "pending",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputKey": "pending"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d4000000-0000-4000-8000-000000000001",
+      "name": "Path A",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [1040, -120],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-missing-node",
+              "name": "recordId",
+              "value": "={{ $('Missing Node').json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d4000000-0000-4000-8000-000000000001",
+      "name": "Path B",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [1040, 120],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-empty",
+              "name": "note",
+              "value": "={{ }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000011",
+      "name": "Final Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [1280, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-status",
+              "name": "status",
+              "value": "=done",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000012",
+      "name": "Combine Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [1520, 0],
+      "parameters": {
+        "numberInputs": 2,
+        "mode": "combine",
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000013",
+      "name": "Empty Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1760, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": ""
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000014",
+      "name": "Broken Syntax",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const broken = ;\nreturn broken;\n"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000015",
+      "name": "Raising Node",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2240, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Deliberately raises so the linter can report the throw.\nfunction parse(raw) {\n  if (!raw) throw new Error('upstream payload rejected');\n  return raw;\n}\nreturn parse(null);\n"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000016",
+      "name": "Empty JSON Body",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 9,
+      "position": [2480, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.example.com/echo",
+        "specifyBody": "json",
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000017",
+      "name": "Ping API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [2720, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.example.com/ping",
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000018",
+      "name": "Store Order",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [2960, 0],
+      "parameters": {
+        "operation": "insert",
+        "table": "orders",
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000019",
+      "name": "Call Model",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [3200, 0],
+      "parameters": {
+        "resource": "chat",
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": { "id": "REPLACE_ME", "name": "OpenAI account" }
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000020",
+      "name": "Run Script",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [3440, 0],
+      "parameters": {
+        "command": "ls -la {{ $json.dir }}"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000021",
+      "name": "Community Step",
+      "type": "n8n-nodes-evolution-api",
+      "typeVersion": 1,
+      "position": [3680, 0],
+      "parameters": {}
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000022",
+      "name": "Prepare Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [3920, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-prepared",
+              "name": "prepared",
+              "value": "=true",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000023",
+      "name": "Prepare Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4160, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Build the payload for the downstream system.\nreturn { json: { ok: true } };\n"
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000024",
+      "name": "Unwired Step",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [4160, 200],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-unused",
+              "name": "unused",
+              "value": "=1",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000025",
+      "name": "Orphan Step",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-orphan",
+              "name": "orphan",
+              "value": "=1",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          { "node": "Normalise Fields", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Normalise Fields": {
+      "main": [
+        [
+          { "node": "Truncated Mapper", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Truncated Mapper": {
+      "main": [
+        [
+          { "node": "Missing Helper", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Missing Helper": {
+      "main": [
+        [
+          { "node": "Post Order", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Post Order": {
+      "main": [
+        [
+          { "node": "Read Response", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Read Response": {
+      "main": [
+        [
+          { "node": "Route By Status", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Route By Status": {
+      "main": [
+        [
+          { "node": "Path A", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Path B", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Path A": {
+      "main": [
+        [
+          { "node": "Final Report", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Path B": {
+      "main": [
+        [
+          { "node": "Final Report", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Combine Sources", "type": "main", "index": 2 }
+        ]
+      ]
+    },
+    "Final Report": {
+      "main": [
+        [
+          { "node": "Combine Sources", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Combine Sources": {
+      "main": [
+        [
+          { "node": "Empty Code", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Empty Code": {
+      "main": [
+        [
+          { "node": "Broken Syntax", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Broken Syntax": {
+      "main": [
+        [
+          { "node": "Raising Node", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Raising Node": {
+      "main": [
+        [
+          { "node": "Empty JSON Body", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Empty JSON Body": {
+      "main": [
+        [
+          { "node": "Ping API", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Ping API": {
+      "main": [
+        [
+          { "node": "Store Order", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Store Order": {
+      "main": [
+        [
+          { "node": "Call Model", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Call Model": {
+      "main": [
+        [
+          { "node": "Run Script", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Run Script": {
+      "main": [
+        [
+          { "node": "Community Step", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Community Step": {
+      "main": [
+        [
+          { "node": "Prepare Payload", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Prepare Payload": {
+      "main": [
+        [
+          { "node": "Orphan Step", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Ghost Source": {
+      "main": [
+        [
+          { "node": "Ghost Target", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}

@@ -1,0 +1,17 @@
+{
+  "name": "example-team",
+  "min_code_bytes": 60,
+  "allow_unknown_types": false,
+  "allowed_types": {
+    "n8n-nodes-evolution-api": [1, 1],
+    "n8n-nodes-base.httpRequest": [4, 5]
+  },
+  "triggers": [
+    "n8n-nodes-base.executionTrigger"
+  ],
+  "credentialed_types": [
+    "n8n-nodes-base.postgres",
+    "n8n-nodes-base.openAi",
+    "n8n-nodes-base.httpRequest"
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "name": "Order Intake Pipeline (clean)",
+  "nodes": [
+    {
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-320, 0],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order-created",
+        "options": {}
+      },
+      "webhookId": "b2000000-0000-4000-8000-000000000001"
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Normalise Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [-80, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-order-id",
+              "name": "orderId",
+              "value": "={{ $json.orderId }}",
+              "type": "string"
+            },
+            {
+              "id": "field-received-at",
+              "name": "receivedAt",
+              "value": "={{ $now.toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Enrich Order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [160, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Enrich each order with a normalised field set.\nconst items = $input.all();\nconst enriched = items.map(function (item) {\n  const payload = item.json || {};\n  return {\n    json: {\n      orderId: payload.orderId,\n      source: 'webhook',\n      receivedAt: $now.toISOString(),\n    },\n  };\n});\nreturn enriched;\n"
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Forward to Fulfillment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [400, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.example.com/fulfillment",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Enrich Order').json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalise Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise Fields": {
+      "main": [
+        [
+          {
+            "node": "Enrich Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Order": {
+      "main": [
+        [
+          {
+            "node": "Forward to Fulfillment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

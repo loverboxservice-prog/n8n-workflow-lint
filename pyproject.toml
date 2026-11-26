@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "n8n-workflow-lint"
+version = "0.1.0"
+description = "Static analysis and behavioural verification for n8n workflow JSON"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["n8n", "workflow", "lint", "linting", "static-analysis", "ci", "sarif"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+n8n-wf-lint = "n8n_workflow_lint.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/loverboxservice-prog/n8n-workflow-lint"
+Issues = "https://github.com/loverboxservice-prog/n8n-workflow-lint/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/n8n_workflow_lint"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "docs", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+    "node: needs a Node runtime on PATH",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = [
+    "E501",   # line length is handled by the formatter
+    "SIM108", # a ternary is not always clearer here
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]

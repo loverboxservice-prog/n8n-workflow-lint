@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  test:
+    name: test on Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # n8n is a Node application. Installing Node lets the JavaScript rules
+      # run for real instead of reporting themselves as skipped.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install ruff
+
+      - name: Test
+        run: python -m unittest discover -s tests -v
+
+      - name: Doctests
+        run: |
+          python -c "import doctest, n8n_workflow_lint.behavior as m; r = doctest.testmod(m); print(f'{r.attempted} doctest(s), {r.failed} failure(s)'); raise SystemExit(1 if r.failed else 0)"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      # Dogfooding: the tool lints its own example workflows.
+      # The clean one must produce nothing; the broken one must produce
+      # findings. Both directions matter.
+      - name: Self-check the examples
+        run: |
+          set -e
+          python -m n8n_workflow_lint examples/workflows/clean-webhook-pipeline.json
+          if python -m n8n_workflow_lint examples/workflows/broken-demo.json; then
+            echo "::error::the broken example was expected to produce findings"
+            exit 1
+          fi
+          echo "examples behave as documented"
+
+  sarif:
+    name: publish findings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - run: pip install -e .
+
+      - name: Lint and emit SARIF
+        run: |
+          python -m n8n_workflow_lint examples/ --format sarif > results.sarif || true
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: results.sarif
+          category: n8n-workflow-lint
