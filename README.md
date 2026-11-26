@@ -64,17 +64,22 @@ whose workflow it was.
 
 ## Install
 
+From source:
+
 ```bash
-pip install n8n-workflow-lint
+git clone https://github.com/loverboxservice-prog/n8n-workflow-lint
+cd n8n-workflow-lint
+pip install -e .
 ```
 
 Or run it without installing anything:
 
 ```bash
-git clone https://github.com/loverboxservice-prog/n8n-workflow-lint
-cd n8n-workflow-lint
-python3 -m n8n_workflow_lint workflows/
+PYTHONPATH=src python3 -m n8n_workflow_lint workflows/
 ```
+
+> **Not on PyPI yet.** The package metadata is ready for it, but nothing has
+> been published. The two commands above are the ones that work today.
 
 ### Node is optional but recommended
 
@@ -299,7 +304,7 @@ python3 -m unittest discover -s tests -v
 ```
 
 ```
-Ran 104 tests in 2.0s
+Ran 105 tests in 2.0s
 
 OK
 ```

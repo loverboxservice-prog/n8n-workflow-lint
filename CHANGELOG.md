@@ -25,4 +25,4 @@ First release.
   output (`n8n_workflow_lint.behavior.run_code_node`).
 - JavaScript sandbox with n8n's built-in globals injected, which detects
   undefined identifiers that no syntax check can find.
-- 84 tests, running on the standard library's `unittest` with no dependencies.
+- 105 tests, running on the standard library's `unittest` with no dependencies.
