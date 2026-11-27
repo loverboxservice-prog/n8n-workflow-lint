@@ -8,18 +8,16 @@ can reach.
 
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from ..model import Finding, Severity
 from .base import RuleContext, rule
-
-__all__ = ["check"]
 
 
 @rule("WF101", Severity.ERROR, "Connection source node does not exist")
 def check_connection_sources(ctx: RuleContext) -> Iterator[Finding]:
     names = ctx.workflow.node_names()
-    for source in (ctx.workflow.connections or {}):
+    for source in ctx.workflow.connections or {}:
         if source not in names:
             yield ctx.finding(
                 f"connection originates from unknown node '{source}'",

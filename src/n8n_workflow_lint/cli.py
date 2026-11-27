@@ -13,8 +13,9 @@ CI systems depend on this split: ``1`` means "the linter found something",
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
-from typing import Sequence
+from collections.abc import Sequence
 
 from . import __version__
 from .engine import lint_paths
@@ -121,11 +122,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.list_rules:
-        try:
-            _print_rule_catalogue()
-        except BrokenPipeError:
+        with contextlib.suppress(BrokenPipeError):
             # `n8n-wf-lint --list-rules | head` closes the pipe early.
-            pass
+            _print_rule_catalogue()
         return 0
 
     try:
@@ -153,8 +152,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .rules import code_node, expressions
 
         def _needs_node(spec) -> bool:
-            return spec in (code_node.check_code_syntax, code_node.check_code_runtime,
-                            code_node.check_code_runtime_other, expressions.check_expression_syntax)
+            return spec in (
+                code_node.check_code_syntax,
+                code_node.check_code_runtime,
+                code_node.check_code_runtime_other,
+                expressions.check_expression_syntax,
+            )
 
         specs = [spec for spec in specs if not _needs_node(spec)]
 

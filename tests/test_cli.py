@@ -9,7 +9,6 @@ import unittest
 from pathlib import Path
 
 from helpers import link, minimal, node, workflow
-
 from n8n_workflow_lint.cli import main
 
 HAS_NODE = shutil.which("node") is not None

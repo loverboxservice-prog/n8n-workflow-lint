@@ -57,7 +57,7 @@ class Profile:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], name: str = "custom") -> "Profile":
+    def from_dict(cls, data: dict[str, Any], name: str = "custom") -> Profile:
         allowed: dict[str, tuple[int, int]] = {}
         for node_type, bounds in (data.get("allowed_types") or {}).items():
             if isinstance(bounds, (list, tuple)) and len(bounds) == 2:
@@ -83,7 +83,7 @@ class Profile:
             **self.extra,
         }
 
-    def merged_with(self, override: dict[str, Any]) -> "Profile":
+    def merged_with(self, override: dict[str, Any]) -> Profile:
         """Overlay a user-supplied mapping on top of this profile.
 
         ``allowed_types`` and the two sets are merged rather than replaced, so
@@ -106,9 +106,7 @@ class Profile:
             triggers=triggers,
             credentialed_types=creds,
             min_code_bytes=int(override.get("min_code_bytes", self.min_code_bytes)),
-            allow_unknown_types=bool(
-                override.get("allow_unknown_types", self.allow_unknown_types)
-            ),
+            allow_unknown_types=bool(override.get("allow_unknown_types", self.allow_unknown_types)),
             extra={**self.extra, **override_extra},
         )
 

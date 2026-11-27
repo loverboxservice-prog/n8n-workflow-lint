@@ -10,8 +10,9 @@ reference. Message wording can change; ids do not.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Callable, Iterator
+from typing import Callable
 
 from ..loader import Workflow
 from ..model import Finding, Severity
@@ -27,7 +28,7 @@ class RuleSpec:
     rule_id: str
     severity: Severity
     title: str
-    func: Callable[["RuleContext"], Iterator[Finding]]
+    func: Callable[[RuleContext], Iterator[Finding]]
 
 
 #: Every registered rule, in registration order.

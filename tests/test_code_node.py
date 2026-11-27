@@ -4,7 +4,6 @@ import shutil
 import unittest
 
 from helpers import assert_fires, assert_quiet, lint, minimal
-
 from n8n_workflow_lint.js import syntax
 
 HAS_NODE = shutil.which("node") is not None

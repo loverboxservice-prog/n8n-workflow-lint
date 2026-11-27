@@ -66,5 +66,7 @@ def extract_code_node(workflow_path: str, node_name: str) -> str:
     nodes = code_nodes(workflow_path)
     if node_name not in nodes:
         available = ", ".join(sorted(nodes)) or "(none)"
-        raise KeyError(f"no Code node named {node_name!r} in {os.path.basename(workflow_path)}; found: {available}")
+        raise KeyError(
+            f"no Code node named {node_name!r} in {os.path.basename(workflow_path)}; found: {available}"
+        )
     return nodes[node_name]

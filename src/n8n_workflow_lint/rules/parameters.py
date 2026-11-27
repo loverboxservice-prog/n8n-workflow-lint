@@ -7,12 +7,10 @@ schema, because n8n does not publish a schema for the parameters.
 
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from ..model import Finding, Severity
 from .base import RuleContext, rule
-
-__all__ = ["check"]
 
 #: A credential id that still looks like a template placeholder.
 PLACEHOLDER_MARKERS = ("REPLACE", "REPLACE_ME", "CHANGE_ME", "YOUR_", "xxx", "XXX")

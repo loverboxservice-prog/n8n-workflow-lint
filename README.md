@@ -135,8 +135,7 @@ A Code node is a function, so it can be called:
 from n8n_workflow_lint.behavior import run_code_node
 
 result = run_code_node(
-    "const items = $input.all();"
-    "return items.map((i) => ({ json: { n: i.json.n * 2 } }));",
+    "const items = $input.all();return items.map((i) => ({ json: { n: i.json.n * 2 } }));",
     {"n": 21},
 )
 assert result.ok

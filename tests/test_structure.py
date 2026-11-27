@@ -3,7 +3,6 @@
 import unittest
 
 from helpers import assert_fires, assert_quiet, lint, minimal, workflow
-
 from n8n_workflow_lint.rules.base import rule_specs
 
 

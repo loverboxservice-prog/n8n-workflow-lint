@@ -8,8 +8,8 @@ crashes on one bad workflow is worse than useless in CI.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Iterable, Sequence
 
 from .loader import Workflow, discover_workflows, load_workflow, looks_like_workflow
 from .model import Finding, Severity

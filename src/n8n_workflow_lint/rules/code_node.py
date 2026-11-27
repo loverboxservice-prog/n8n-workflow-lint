@@ -15,13 +15,11 @@ a sandbox and the result is inspected.
 
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from ..js import syntax
 from ..model import Finding, Severity
 from .base import RuleContext, rule
-
-__all__ = ["check"]
 
 #: Identifiers that look like an unreplaced template slot.
 _PLACEHOLDER = r"__[A-Z][A-Z0-9_]*__"

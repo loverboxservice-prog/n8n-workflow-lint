@@ -6,7 +6,6 @@ import tempfile
 import unittest
 
 from helpers import assert_fires, assert_quiet, lint, minimal, node
-
 from n8n_workflow_lint.profiles import Profile, default_profile, load_profile
 
 EXAMPLES = os.path.join(

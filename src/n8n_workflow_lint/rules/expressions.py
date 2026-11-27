@@ -8,13 +8,13 @@ node that was renamed, a bare ``$json`` that quietly resolves to undefined.
 from __future__ import annotations
 
 import re
-from typing import Iterator
+from collections.abc import Iterator
 
 from ..js import syntax
 from ..model import Finding, Severity
 from .base import RuleContext, rule
 
-__all__ = ["check", "extract_expressions"]
+__all__ = ["extract_expressions"]
 
 #: ``$('Node name')`` -- the n8n way of referencing another node's output.
 NODE_REFERENCE = re.compile(r"\$\('([^']+)'\)")
@@ -52,9 +52,9 @@ def extract_expressions(text: str) -> list[tuple[str, bool]]:
                     break
             cursor += 1
         if depth != 0:
-            found.append((text[start + 2:], False))
+            found.append((text[start + 2 :], False))
             break
-        found.append((text[start + 2:cursor], True))
+        found.append((text[start + 2 : cursor], True))
         index = cursor + 1
     return found
 
@@ -113,7 +113,7 @@ def check_expression_closed(ctx: RuleContext) -> Iterator[Finding]:
             continue
         name = node.get("name") if isinstance(node.get("name"), str) else "?"
         for path, value in _expression_candidates(ctx, node):
-            for expression, closed in extract_expressions(value):
+            for _expression, closed in extract_expressions(value):
                 if not closed:
                     yield ctx.finding(
                         "expression braces are never closed",

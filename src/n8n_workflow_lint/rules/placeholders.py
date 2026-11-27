@@ -12,12 +12,10 @@ false positives on ordinary prose.
 from __future__ import annotations
 
 import re
-from typing import Iterator
+from collections.abc import Iterator
 
 from ..model import Finding, Severity
 from .base import RuleContext, rule
-
-__all__ = ["check"]
 
 #: ``__SOMETHING__`` -- two or more underscores, then caps/digits/underscores.
 PLACEHOLDER = re.compile(r"__[A-Z][A-Z0-9_]*__")

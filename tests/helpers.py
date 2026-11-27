@@ -13,7 +13,8 @@ from __future__ import annotations
 import copy
 import os
 import sys
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 # The package lives in ``src/`` so that a wheel can be built from it. That
 # layout means a fresh clone cannot import it until something puts ``src`` on

@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Any, Iterator, NamedTuple
+from typing import Any, NamedTuple
 
 from .model import Finding, Severity
 
@@ -257,9 +258,7 @@ def discover_workflows(targets: list[str]) -> list[str]:
         if os.path.isdir(target):
             for dirpath, dirnames, filenames in os.walk(target):
                 dirnames[:] = sorted(
-                    name
-                    for name in dirnames
-                    if name not in SKIP_DIRS and not name.startswith(".")
+                    name for name in dirnames if name not in SKIP_DIRS and not name.startswith(".")
                 )
                 for entry in sorted(filenames):
                     if entry.endswith(".json"):

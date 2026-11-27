@@ -58,7 +58,9 @@ class ParameterRulesTests(unittest.TestCase):
         document["nodes"][1]["type"] = "n8n-nodes-base.postgres"
         document["nodes"][1]["typeVersion"] = 2
         document["nodes"][1]["parameters"] = {"operation": "executeQuery", "query": "select 1"}
-        document["nodes"][1]["credentials"] = {"postgres": {"id": "REPLACE_ME", "name": "REPLACE_ME"}}
+        document["nodes"][1]["credentials"] = {
+            "postgres": {"id": "REPLACE_ME", "name": "REPLACE_ME"}
+        }
         assert_fires(lint(document), "WF305")
 
     def test_wf305_real_credential_is_quiet(self):

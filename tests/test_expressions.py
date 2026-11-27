@@ -3,7 +3,6 @@
 import unittest
 
 from helpers import assert_fires, assert_quiet, link, lint, minimal, node, workflow
-
 from n8n_workflow_lint.rules.expressions import extract_expressions
 
 
@@ -74,7 +73,12 @@ class ExpressionRulesTests(unittest.TestCase):
         document = workflow(
             nodes=[
                 node("Start", "n8n-nodes-base.webhook", type_version=1, path="hook"),
-                node("Fetch", "n8n-nodes-base.httpRequest", type_version=4, url="https://example.test"),
+                node(
+                    "Fetch",
+                    "n8n-nodes-base.httpRequest",
+                    type_version=4,
+                    url="https://example.test",
+                ),
                 node("Use", assignments={}),
             ],
             connections={
@@ -89,7 +93,12 @@ class ExpressionRulesTests(unittest.TestCase):
         document = workflow(
             nodes=[
                 node("Start", "n8n-nodes-base.webhook", type_version=1, path="hook"),
-                node("Fetch", "n8n-nodes-base.httpRequest", type_version=4, url="https://example.test"),
+                node(
+                    "Fetch",
+                    "n8n-nodes-base.httpRequest",
+                    type_version=4,
+                    url="https://example.test",
+                ),
                 node("Use", assignments={}),
             ],
             connections={

@@ -13,12 +13,14 @@ pretending otherwise is how a linter starts lying to you.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
+from typing import Any
 
 __all__ = [
     "node_available",
@@ -55,9 +57,7 @@ def node_version() -> str | None:
     if not node_available():
         return None
     try:
-        proc = subprocess.run(
-            ["node", "--version"], capture_output=True, text=True, timeout=10
-        )
+        proc = subprocess.run(["node", "--version"], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return None
     return (proc.stdout or "").strip() or None
@@ -90,10 +90,8 @@ def check_syntax(code: str, timeout: int = 20) -> SyntaxResult:
     except (OSError, subprocess.SubprocessError) as exc:
         return SyntaxResult(ok=True, message=f"syntax check skipped: {exc}", unavailable=True)
     finally:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(temp_path)
-        except OSError:
-            pass
 
 
 @dataclass(frozen=True)

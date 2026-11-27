@@ -7,13 +7,11 @@ else and are cheap.
 
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from ..loader import REQUIRED_NODE_FIELDS, REQUIRED_TOP_LEVEL, looks_like_workflow
 from ..model import Finding, Severity
 from .base import RuleContext, rule
-
-__all__ = ["check"]
 
 
 @rule("WF008", Severity.INFO, "File does not look like an n8n workflow")

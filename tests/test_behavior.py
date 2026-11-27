@@ -7,7 +7,6 @@ import unittest
 from pathlib import Path
 
 from helpers import node, workflow
-
 from n8n_workflow_lint.behavior import code_nodes, extract_code_node, run_code_node
 
 HAS_NODE = shutil.which("node") is not None
