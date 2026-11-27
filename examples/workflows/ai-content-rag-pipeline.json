@@ -1,0 +1,667 @@
+{
+  "name": "AI Content RAG Pipeline (example)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 12 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1456,
+        32
+      ],
+      "id": "23ae8abf-a955-4889-879e-36d461d7eca2",
+      "name": "Schedule Trigger",
+      "alwaysOutputData": false,
+      "notesInFlow": false,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "fileSelector": "/data/feeds/posts.xml",
+        "options": {
+          "dataPropertyName": "data"
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1280,
+        32
+      ],
+      "id": "a7c5f230-441f-4c7b-b992-44fd2d6fe65c",
+      "name": "Read/Write Files from Disk",
+      "executeOnce": true,
+      "retryOnFail": false,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "xml",
+        "destinationKey": "xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1104,
+        32
+      ],
+      "id": "9ec84ebe-7a98-4de5-ba55-a55bc0818128",
+      "name": "Extract from File",
+      "executeOnce": true,
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "dataPropertyName": "xml",
+        "options": {
+          "explicitArray": true,
+          "ignoreAttrs": true,
+          "trim": true
+        }
+      },
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        -976,
+        32
+      ],
+      "id": "23d588e7-7634-4f46-aeca-41b09163be3a",
+      "name": "XML"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 获取输入数据\nconst inputData = items[0].json.data;\n\nif (!inputData || !inputData.post) {\n  throw new Error(\"无法读取文章列表。请检查 XML 节点的 Property Name。\");\n}\n\nconst posts = Array.isArray(inputData.post) ? inputData.post : [inputData.post];\nconst staticData = $getWorkflowStaticData('global');\n\n// 初始化历史（确保是对象）\nif (!staticData.history || typeof staticData.history !== 'object') {\n  staticData.history = {};\n}\n\n// 2. 过滤未发布文章\nlet unused = posts.filter(p => {\n  const id = p.id?.[0] || p.id;\n  return id && !staticData.history[id];\n});\n\n// 🔥 如果全部用完 → 彻底重置（正确写法）\nif (unused.length === 0) {\n  console.log(\"所有文章已发布，自动重置历史记录\");\n  staticData.history = {};          // 直接清空\n  unused = [...posts];              // 重新全部可用\n}\n\n// 3. 如果池子还是太小，也可以强制排除最近发过的几篇（增强多样性）\nconst recentLimit = 5; // 最近发过的 N 篇尽量避开\nif (unused.length > recentLimit) {\n  const recentIds = Object.entries(staticData.history)\n    .sort((a, b) => new Date(b[1].date) - new Date(a[1].date))\n    .slice(0, recentLimit)\n    .map(([id]) => id);\n\n  const filtered = unused.filter(p => {\n    const id = p.id?.[0] || p.id;\n    return !recentIds.includes(id);\n  });\n\n  if (filtered.length > 0) {\n    unused = filtered;\n  }\n}\n\n// 4. 随机选一篇（用更好的随机）\nconst selected = unused[Math.floor(Math.random() * unused.length)];\nconst currentId = selected.id?.[0] || selected.id;\nconst title = selected.Title?.[0] || selected.Title || '';\nconst rawContent = selected.Content?.[0] || selected.Content || '';\n\n// 获取 URL（兼容多种字段）\nlet url = '';\nif (selected.Permalink?.[0]) {\n  url = selected.Permalink[0];\n} else if (selected.Link?.[0]) {\n  url = selected.Link[0];\n} else if (selected.post_name?.[0]) {\n  url = 'https://www.steepedroots.com/' + selected.post_name[0];\n} else {\n  url = 'https://www.steepedroots.com/';\n}\n\n// 5. 更新历史（写回 staticData）\nstaticData.history[currentId] = {\n  date: new Date().toISOString(),\n  title: title\n};\n\n// 6. 内容清洗\nconst cleanContent = (rawContent || '')\n  .replace(/<style[\\s\\S]*?>[\\s\\S]*?<\\/style>/gi, '')\n  .replace(/<script[\\s\\S]*?>[\\s\\S]*?<\\/script>/gi, '')\n  .replace(/<[^>]*>?/gm, '')\n  .replace(/&nbsp;/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .substring(0, 1500);\n\n// 7. 返回\nreturn [\n  {\n    json: {\n      selectedId: currentId,\n      title: title,\n      url: url,\n      content: cleanContent,\n      remainingUnused: unused.length - 1,  // 方便观察还剩多少\n      totalPosts: posts.length\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -832,
+        32
+      ],
+      "id": "b1cc0084-f65a-4e64-be8d-ac2cfdda09af",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "http://image-gen.local:7860/generate",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "prompt",
+              "value": "={{ $('Parse Agent Output').item.json.image_prompt + \", 4:5 vertical composition\" }}"
+            },
+            {
+              "name": "negative_prompt",
+              "value": "mooncake, pastry, food, baking, cake, generic, low quality, illustration"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 3000000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1680,
+        512
+      ],
+      "id": "bb186a7b-3211-48d8-9788-a24784decf5c",
+      "name": "Generate FB Image",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://publisher.local:5000/publish",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "caption",
+              "value": "={{ $('Parse Agent Output').item.json.post }}\\nRead more: {{ $('Code in JavaScript').item.json.url }}"
+            },
+            {
+              "name": "image_path",
+              "value": "=/data/outputs/{{ $('Generate FB Image').item.json.filename }}"
+            },
+            {
+              "name": "platform",
+              "value": "instagram"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 610000
+        },
+        "specifyBody": "key-value"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2400,
+        576
+      ],
+      "id": "c362f0ed-ec4b-416b-83a3-23c652f59d09",
+      "name": "Publish Social Post",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Title: {{ $json.title }}\nURL: {{ $json.url }}\nContent Summary: {{ $json.content }}\nResearch Context: {{ $json.researchNote }}\n\nTask: Based on the Title, Content Summary, and Research Context above, write BOTH the X post and the image prompt.\n\nGenerate the JSON output now.",
+        "options": {
+          "systemMessage": "You are a social media strategist and image prompt engineer for \"steepedroots\", a premium Pu-erh tea brand. Output a single valid JSON object with exactly two keys: \"x_post\" and \"image_prompt\". No markdown fences, no commentary.\n\nLANGUAGE RULES (absolute):\n- \"x_post\" MUST be written in 100% English. The source articles are in Chinese; you must translate the meaning, never copy Chinese characters. Do not use any CJK characters, no pinyin, no Chinese punctuation.\n- \"image_prompt\" MUST be written in 100% English.\n\n\"x_post\" RULES:\n- Under 280 characters, conversational and warm, like a person sharing a find.\n- 1-2 relevant English hashtags, placed at the end.\n- Never mention AI, images, or the article-generation process.\n\n\"image_prompt\" RULES (for FLUX.1):\n- 40-70 words, written as one flowing English sentence. Never a comma-separated keyword list.\n- Structure: [subject material] + [setting] + [lighting] + [camera].\n- The subject is a round flat Pu-erh tea cake. It is loose aged tea leaves compressed into a flat disc — describe it as LEAVES, never as a baked or edible object.\n- MUST include these descriptive anchors: \"rough fibrous edges with loose dried leaves spilling over the rim\", \"visible stems and golden buds\", \"dark brown and russet tones\", \"dry matte surface\", \"creased aged paper wrapper with a faded stamp\".\n- Lighting: \"soft directional window light from the left, gentle natural falloff\".\n- Camera: \"shot on 85mm macro at f/2.8, shallow depth of field, Kodak Portra 400 color science\".\n- STRICTLY FORBIDDEN words anywhere in the prompt: cake, mooncake, pastry, dessert, cookie, bread, chocolate, icing, coin, medallion, green tea, illustration, painting, 3d render, digital art.\n- FLUX does not support negative prompts, so every word you write is a positive instruction. Write only what IS in the photo.\n- The prompt MUST begin with the literal words \"Close-up photograph of aged pu-erh tea leaves\".\n- NEVER place a shape or container word at the beginning — disc, cake, round, flat, puck, patty, wrapper at the start of the prompt all pull the image toward a baked pastry look.\n- Mention the tea disc only mid-sentence, after the leaf material has been established.\n- Add tea context props: \"a small clay teapot and a porcelain cup softly out of focus in the background, faint steam rising\".\nOutput schema:\n{\"x_post\": \"…\", \"image_prompt\": \"…\"}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -48,
+        144
+      ],
+      "id": "a816edcc-5ea0-4894-9fa6-6ad4a0d1c3f5",
+      "name": "Writing Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.output ?? '';\nlet s = String(raw).trim();\ns = s.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\nif (s.includes('</think>')) s = s.split('</think>').pop();\ns = s.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();\n\nconst a = s.indexOf('{');\nconst b = s.lastIndexOf('}');\nif (a !== -1 && b > a) s = s.slice(a, b + 1);\n\nlet obj = null;\ntry { obj = JSON.parse(s); } catch (e) { obj = null; }\nconst pick = (k) => {\n  const v = obj && obj[k];\n  return typeof v === 'string' ? v : (v == null ? '' : String(v));\n};\n\n// 模型按 schema 输出 x_post,同时兼容旧的 post 字段\nlet post = pick('x_post') || pick('post');\nlet imagePrompt = pick('image_prompt') || pick('imagePrompt');\n\nif (!post) {\n  const m = s.match(/\"(?:x_)?post\"\\s*:\\s*\"([^\"]+)\"/i);\n  if (m) post = m[1];\n}\n\nconst hasCJK = /[\\u4e00-\\u9fff\\u3040-\\u30ff\\uac00-\\ud7af]/.test(post);\nconst cleanPost = post.replace(/\\s+/g, ' ').trim().slice(0, 280);\n\n// ===== 图片 prompt 后置校验 =====\nconst PREFIX = 'Close-up photograph of aged pu-erh tea leaves';\nconst FALLBACK_PROMPT =\n  'Close-up photograph of aged pu-erh tea leaves with rough fibrous edges and loose dried leaves spilling over the rim, ' +\n  'visible stems and golden buds, dark brown and russet tones, dry matte surface, ' +\n  'creased aged paper wrapper with a faded stamp, ' +\n  'a small clay teapot and a porcelain cup softly out of focus in the background, faint steam rising, ' +\n  'soft directional window light from the left, gentle natural falloff, ' +\n  'shot on 85mm macro at f/2.8, shallow depth of field, Kodak Portra 400 color science';\n\n// 禁用词(含常见变体)\nconst banned = /\\b(mooncakes?|cakes?|pastr(?:y|ies)|desserts?|cookies?|bread|chocolate|icing|coins?|medallions?|green tea|illustrations?|paintings?|3d render|digital art)\\b/gi;\n\nlet imagePromptOk = !!imagePrompt;\nif (imagePrompt) {\n  imagePrompt = imagePrompt.replace(banned, '').replace(/\\s{2,}/g, ' ').replace(/\\s+,/g, ',').trim();\n\n  // 必须以指定前缀开头,否则补上\n  if (!imagePrompt.toLowerCase().startsWith(PREFIX.toLowerCase())) {\n    imagePrompt = PREFIX + ', ' + imagePrompt;\n  }\n\n  // 过滤后太短说明模型输出质量很差,直接用兜底\n  if (imagePrompt.split(/\\s+/).length < 25) {\n    imagePrompt = FALLBACK_PROMPT;\n    imagePromptOk = false;\n  }\n} else {\n  imagePrompt = FALLBACK_PROMPT;\n}\n\nconst FALLBACK_POST = 'A new steepedroots story is live — read the full post via the link in bio.';\nconst finalPost = (hasCJK || !cleanPost) ? FALLBACK_POST : cleanPost;\n\nreturn [{\n  json: {\n    post: finalPost,\n    x_post: finalPost,\n    image_prompt: imagePrompt,\n    lang_ok: !hasCJK,\n    image_prompt_ok: imagePromptOk,\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        304
+      ],
+      "id": "73c560e1-b0d0-45c9-87ed-c712e702c8f5",
+      "name": "Parse Agent Output"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "nemotron3-nano",
+          "mode": "list",
+          "cachedResultName": "nemotron3-nano"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.8,
+          "timeout": 6000000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -160,
+        560
+      ],
+      "id": "86332781-b3cd-4511-8175-d9722aa0a244",
+      "name": "Local LLM (vLLM)",
+      "credentials": {
+        "openAiApi": {
+          "id": "cred-llm-01",
+          "name": "nemotron"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://gpu-ctrl.local:8099/docker/start/flux-api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        656,
+        336
+      ],
+      "id": "0fe651fe-70d9-4deb-b163-914b1a03609b",
+      "name": "Start Flux API"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://gpu-ctrl.local:8099/docker/stop/flux-api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2720,
+        656
+      ],
+      "id": "50ece24b-237f-4484-92d0-9f33443b04e3",
+      "name": "Stop Flux API"
+    },
+    {
+      "parameters": {
+        "url": "http://gpu-ctrl.local:8099/status",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "8dddd512-9901-4121-a1bc-dc8c05481f28",
+      "name": "Health Check Flux",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        592,
+        608
+      ],
+      "alwaysOutputData": true,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n// 使用 n8n 内置循环索引计数，第 1 次执行 $runIndex 为 0\nconst newRetryCount = $runIndex + 1;\n\nconst flux = data?.local_services?.[\"flux-api\"];\nconst ready = flux?.running === true && flux?.ready === true;\n\nreturn [{\n  json: {\n    ready,\n    waiting: !ready,\n    retryCount: newRetryCount,\n    maxRetriesExceeded: newRetryCount > 60, // 60次 * 5秒 = 300秒（5分钟）超时\n    running: flux?.running ?? false,\n    service: \"flux-api\"\n  }\n}];"
+      },
+      "id": "444af7a1-9d95-4a95-a39c-883b53714f9c",
+      "name": "Flux Health Counter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0fa06649-59ea-43a1-be88-cf08ccf7cf6e",
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d18faba1-eda5-4955-b979-625a758820e3",
+      "name": "Flux Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1328,
+        784
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a140847e-7e25-4ddf-be72-b171b0ae04e1",
+      "name": "Wait 5 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1584,
+        880
+      ],
+      "webhookId": "1e5b1027-a645-42fc-888c-aa7985666e4d"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://embeddings.local:8004/v1/embeddings",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ input: $json.title }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -624,
+        64
+      ],
+      "id": "cb62ba7d-5f5b-4c29-bd8d-6f0e2803ffc1",
+      "name": "Get Title Embedding"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT a.title, a.summary_cn, a.keywords,\n       v.embedding <=> '{{ JSON.stringify($('Get Title Embedding').first().json.data[0].embedding) }}'::vector AS distance\nFROM paper_ai a\nJOIN paper_vector v ON a.paper_id = v.paper_id\nWHERE v.embedding <=> '{{ JSON.stringify($('Get Title Embedding').first().json.data[0].embedding) }}'::vector < 0.3\nORDER BY distance\nLIMIT 2;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -448,
+        64
+      ],
+      "id": "2804624d-b82d-4d91-a229-d1eb660b481a",
+      "name": "Search Related Papers",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "cred-pg-01",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prevData = $('Code in JavaScript').first().json;\n\n// 过滤掉空对象/无效数据(Always Output Data 打开后,0行结果会传一个空 item)\nconst papers = $input.all()\n  .map(item => item.json)\n  .filter(p => p && p.title && p.summary_cn);\n\nlet researchNote;\nif (papers.length > 0) {\n  const summaries = papers.map(p => \n    `${p.title}: ${p.summary_cn} (关键词: ${(p.keywords || []).join(', ')})`\n  ).join('\\n');\n  researchNote = `Related Research:\\n${summaries}`;\n} else {\n  researchNote = 'Related Research: None found for this topic — write based on the article content and brand voice alone, without referencing any scientific study.';\n}\n\nreturn [{\n  json: {\n    selectedId: prevData.selectedId,\n    title: prevData.title,\n    url: prevData.url,\n    content: prevData.content,   // 关键补充:无论有没有查到论文,原文内容都要往下传\n    researchNote: researchNote\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        80
+      ],
+      "id": "51fc965b-0e02-44fd-a08b-78b749e86406",
+      "name": "Merge Research Context"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "726cccb8-1ebf-4275-ac82-c1d2a76069a4",
+              "leftValue": "={{ $json.maxRetriesExceeded }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        752
+      ],
+      "id": "cc045aea-f8d0-441a-83c1-6675a7e2c23c",
+      "name": "Check Timeout"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "XML": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Get Title Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate FB Image": {
+      "main": [
+        [
+          {
+            "node": "Publish Social Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Social Post": {
+      "main": [
+        [
+          {
+            "node": "Stop Flux API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Writing Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Agent Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Agent Output": {
+      "main": [
+        [
+          {
+            "node": "Start Flux API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Local LLM (vLLM)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Writing Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Flux API": {
+      "main": [
+        [
+          {
+            "node": "Health Check Flux",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stop Flux API": {
+      "main": [
+        []
+      ]
+    },
+    "Health Check Flux": {
+      "main": [
+        [
+          {
+            "node": "Flux Health Counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flux Health Counter": {
+      "main": [
+        [
+          {
+            "node": "Check Timeout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flux Ready?": {
+      "main": [
+        [
+          {
+            "node": "Generate FB Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 5 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Health Check Flux",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Title Embedding": {
+      "main": [
+        [
+          {
+            "node": "Search Related Papers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Related Papers": {
+      "main": [
+        [
+          {
+            "node": "Merge Research Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Research Context": {
+      "main": [
+        [
+          {
+            "node": "Writing Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Timeout": {
+      "main": [
+        [
+          {
+            "node": "Stop Flux API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Flux Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

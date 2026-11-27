@@ -126,6 +126,31 @@ Measured effect on the broken demo:
 because the floor moved from 40 to 60 bytes, so a third Code node now trips
 it. Both are the profile doing exactly what it says.
 
+## A profile for a real production workflow
+
+[`examples/profiles/ai-content-pipeline.json`](../examples/profiles/ai-content-pipeline.json)
+is the profile that ships with
+[`ai-content-rag-pipeline.json`](../examples/workflows/ai-content-rag-pipeline.json),
+a multi-stage AI content pipeline: a scheduled XML feed, a vector search
+against Postgres, a LangChain agent on a local model, and a polling loop that
+waits for a GPU service to come up.
+
+```bash
+n8n-wf-lint examples/workflows/ai-content-rag-pipeline.json \
+  --profile examples/profiles/ai-content-pipeline.json
+```
+
+It exists because the `base` profile is not enough for that workflow, and the
+failures are worth naming:
+
+- `WF006` — the agent and the model are LangChain nodes, not n8n built-ins,
+  so they have to be allowlisted explicitly.
+- `WF007` — the workflow uses `scheduleTrigger` 1.3, `httpRequest` 4.4,
+  `if` 2.3 and `postgres` 2.5. The version ranges in the profile have to
+  cover them, or a perfectly loadable workflow is reported as broken.
+
+The two rules read the profile; the other 32 do not care what it says.
+
 ## Which rules read which key
 
 | Rule | Reads |

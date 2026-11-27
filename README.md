@@ -1,5 +1,10 @@
 # n8n-workflow-lint
 
+[![CI](https://github.com/loverboxservice-prog/n8n-workflow-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/loverboxservice-prog/n8n-workflow-lint/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/n8n-workflow-lint.svg)](https://pypi.org/project/n8n-workflow-lint/)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
+
 **Static analysis and behavioural verification for n8n workflow JSON.**
 
 n8n workflows are JSON files. You can hand them to a colleague, commit them,
@@ -64,6 +69,11 @@ whose workflow it was.
 
 ## Install
 
+```bash
+pip install n8n-workflow-lint
+n8n-wf-lint workflows/
+```
+
 From source:
 
 ```bash
@@ -78,8 +88,8 @@ Or run it without installing anything:
 PYTHONPATH=src python3 -m n8n_workflow_lint workflows/
 ```
 
-> **Not on PyPI yet.** The package metadata is ready for it, but nothing has
-> been published. The two commands above are the ones that work today.
+The last two work whether or not the package is on PyPI. The first one needs
+a release to have been published.
 
 ### Node is optional but recommended
 
@@ -260,7 +270,7 @@ makes `--only`, `--disable` and CI baselines safe to rely on.
 
 ## Try it on the examples
 
-Two workflows ship with the repository:
+Three workflows ship with the repository:
 
 ```bash
 # A workflow that passes every rule
@@ -268,11 +278,45 @@ n8n-wf-lint examples/workflows/clean-webhook-pipeline.json
 
 # A workflow with known defects — 27 errors and 6 warnings
 n8n-wf-lint examples/workflows/broken-demo.json
+
+# A production-shaped AI pipeline, checked against its own profile
+n8n-wf-lint examples/workflows/ai-content-rag-pipeline.json \
+  --profile examples/profiles/ai-content-pipeline.json
 ```
 
 The broken one is the interesting one. It exercises 31 of the 34 rules, so
 you can see what each finding actually looks like before pointing the tool at
 your own workflows.
+
+The third one is the realistic one. It is a sanitised copy of a working
+pipeline — a scheduled XML feed, a vector search against Postgres, a
+LangChain agent on a local model, and a polling loop that waits for a GPU
+service to come up. It needs its own profile, because the `base` profile
+allows n8n's built-in nodes only, and this workflow uses the LangChain
+community nodes:
+
+```bash
+n8n-wf-lint examples/workflows/ai-content-rag-pipeline.json \
+  --profile examples/profiles/ai-content-pipeline.json
+```
+
+It reports **0 errors and 2 warnings**. The warnings are `WF303` on the two
+control calls that start and stop the GPU service: those are POSTs with no
+body, which is correct for a control endpoint and wrong for an API call. The
+rule says "verify", and the answer here is "verified".
+
+Two of the findings that appeared while this example was being prepared were
+real defects in the linter, not in the workflow, and are fixed:
+
+- `WF104` reported a language model wired into an agent as unreachable. The
+  `ai_languageModel` edge is not a data-flow edge, but the model does execute.
+- `WF105` reported three false merges: a model attachment counted as a
+  branch, a retry loop counted as a branch, and two branches leaving
+  different outputs of one IF node counted as parallel.
+
+The JavaScript sandbox was missing `$getWorkflowStaticData` and a few other
+globals n8n really provides, so code that used them looked like it referenced
+something undefined. The sandbox now has them.
 
 ## What it does not do
 
@@ -303,7 +347,7 @@ python3 -m unittest discover -s tests -v
 ```
 
 ```
-Ran 105 tests in 2.0s
+Ran 110 tests in 2.4s
 
 OK
 ```

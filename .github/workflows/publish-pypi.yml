@@ -1,0 +1,59 @@
+name: Publish to PyPI
+
+# Publishing is driven by a GitHub Release, so the tag and the artifact on
+# PyPI can never disagree about which version they are.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Trusted publishing: PyPI verifies this workflow via OIDC, so there is no
+  # API token to store, rotate, or leak.
+  id-token: write
+  # PEP 740 build provenance, emitted by the publish action.
+  attestations: write
+
+jobs:
+  publish:
+    name: build and publish
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/n8n-workflow-lint
+    steps:
+      # Same majors as ci.yml, which is green. Pinning what is known to work
+      # beats tracking the newest major.
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          # Pinned for the same reason ruff is pinned in ci.yml: a new release
+          # of the build backend must not change the artifact, or the metadata
+          # version, without someone deciding it should.
+          pip install "build>=1.2,<2" "twine>=7.0,<8" "hatchling>=1.32,<2"
+          pip install -e . --no-build-isolation
+
+      # Never publish an artifact that does not pass its own test suite.
+      - name: Test
+        run: python -m unittest discover -s tests
+
+      - name: Build
+        run: python -m build
+
+      # twine 7 understands Metadata-Version 2.5, which current hatchling
+      # emits. Older twine rejects it outright.
+      - name: Check the distributions
+        run: twine check dist/*
+
+      # Pinned rather than floated: v1.14.2 and later bundle a twine that
+      # accepts Metadata-Version 2.5, and v1.14.3 carries the fix for
+      # GHSA-5xjx-3w67-w9x9.
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@v1.14.3

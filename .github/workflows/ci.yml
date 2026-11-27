@@ -72,6 +72,12 @@ jobs:
             echo "::error::the broken example was expected to produce findings"
             exit 1
           fi
+          # The production-shaped example carries its own profile, because it
+          # uses community nodes and node versions the base profile does not
+          # allow. It must come back with no errors.
+          python -m n8n_workflow_lint \
+            examples/workflows/ai-content-rag-pipeline.json \
+            --profile examples/profiles/ai-content-pipeline.json
           echo "examples behave as documented"
 
   sarif:

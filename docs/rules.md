@@ -55,6 +55,11 @@ so a duplicate makes every reference to that name ambiguous.
 > and is not reported as unreachable. `WF005` still fires, so the collision is
 > visible — but the orphaned node behind it is not.
 
+Reachability follows data-flow edges. It also follows *attachment* edges —
+`ai_languageModel`, `ai_tool`, `ai_memory` and friends — because a helper
+node wired into a consumer runs whenever that consumer runs. A language model
+attached to an agent has no upstream of its own, but it does execute.
+
 **`WF006`** — the shipped `base` profile allows n8n's built-in nodes only.
 Community nodes are third-party code that has to be installed on every n8n
 instance that runs the workflow, so allowing one is an explicit decision. Pin it
@@ -87,6 +92,23 @@ Does the wiring hold together?
 incoming edges runs three times, and each run sees only one branch. The
 workflow "works", just not the way it reads. Route the branches through a Merge
 node first.
+
+Two cases are deliberately *not* reported, because n8n runs the node once in
+both of them:
+
+- **Mutually exclusive branches.** If the branches leave different outputs of
+  one IF node, only the branch n8n took ever fires. The node they join
+  executes once and sees one branch, which is what the author meant. A
+  Switch node only counts as exclusive when it is set to `firstMatch`; by
+  default it runs *every* rule that matches, so its outputs are genuinely
+  parallel.
+- **Retry loops.** A node that is polled until it is ready has one branch
+  coming back around, not two branches arriving. The edge that closes the
+  loop is excluded.
+
+Only *data-flow* edges count as branches. n8n also records edges of other
+kinds — `ai_languageModel`, `ai_tool`, `ai_memory` — which attach a helper
+node to the node that consumes it. Those are not branches.
 
 **`WF106`** — a Merge node's inputs must be numbered `0, 1, … n-1` with no
 gaps and no duplicates.

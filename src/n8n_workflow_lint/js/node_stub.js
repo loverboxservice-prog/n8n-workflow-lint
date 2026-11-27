@@ -30,6 +30,9 @@ function makeNodeRef() {
 }
 
 function buildSandbox() {
+  // n8n keeps this between runs of the same workflow, keyed by scope.
+  const staticData = {};
+
   const sandbox = {
     $: makeNodeRef,
     $json: {},
@@ -56,6 +59,23 @@ function buildSandbox() {
     clearInterval: clearInterval,
     process: { env: {} },
   };
+
+  // Globals n8n exposes to Code nodes. A workflow that uses one of these is
+  // correct, so the stub has to have it -- otherwise the linter reports a
+  // ReferenceError that only exists in the sandbox.
+  sandbox.$getWorkflowStaticData = function (scope) {
+    const key = scope || 'global';
+    if (!staticData[key]) {
+      staticData[key] = {};
+    }
+    return staticData[key];
+  };
+  sandbox.$vars = {};
+  sandbox.$env = {};
+  sandbox.$secrets = {};
+  sandbox.$node = {};
+  sandbox.$parameter = function () { return undefined; };
+
   sandbox.global = sandbox;
   sandbox.globalThis = sandbox;
   return sandbox;

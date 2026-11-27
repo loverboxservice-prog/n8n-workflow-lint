@@ -37,6 +37,8 @@ n8n-wf-lint = "n8n_workflow_lint.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/loverboxservice-prog/n8n-workflow-lint"
+Source = "https://github.com/loverboxservice-prog/n8n-workflow-lint"
+Changelog = "https://github.com/loverboxservice-prog/n8n-workflow-lint/blob/main/CHANGELOG.md"
 Issues = "https://github.com/loverboxservice-prog/n8n-workflow-lint/issues"
 
 [tool.hatch.build.targets.wheel]

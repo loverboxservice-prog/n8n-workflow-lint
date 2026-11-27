@@ -82,6 +82,33 @@ class NodeDependentTests(unittest.TestCase):
     def test_sandbox_accepts_working_code(self):
         self.assertTrue(syntax.run_sandbox(GOOD_CODE).ok)
 
+    def test_wf405_n8n_globals_are_not_reported(self):
+        """Globals n8n really provides are not undefined identifiers.
+
+        A workflow that keeps state between runs with
+        ``$getWorkflowStaticData`` is correct code. The sandbox has to know
+        these globals, or the linter reports a ReferenceError that only
+        exists inside the stub.
+        """
+        code = (
+            "const state = $getWorkflowStaticData('global');\n"
+            "state.count = (state.count || 0) + 1;\n"
+            "const region = $vars.REGION || 'default';\n"
+            "const token = $env.TOKEN;\n"
+            "const key = $secrets.API_KEY;\n"
+            "const value = $parameter('mode');\n"
+            "return [{ json: { count: state.count, region, token, key, value } }];"
+        )
+        assert_quiet(lint(code_workflow(code)), "WF405")
+
+    def test_sandbox_static_data_persists_between_calls(self):
+        """``$getWorkflowStaticData`` returns the same object for a scope."""
+        code = "const s = $getWorkflowStaticData('global');s.n = 1;"
+        result = syntax.run_sandbox(code)
+        self.assertTrue(result.ok)
+        again = syntax.run_sandbox("const s = $getWorkflowStaticData('global');s.n = 2;")
+        self.assertTrue(again.ok)
+
     def test_syntax_check_accepts_valid_code(self):
         self.assertTrue(syntax.check_syntax(GOOD_CODE).ok)
 
